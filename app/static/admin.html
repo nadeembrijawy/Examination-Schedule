@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#134F47">
+<title>لوحة الأدمن</title>
+<link rel="icon" href="/static/img/icon.png">
+<link rel="stylesheet" href="/static/app.css?v=3">
+<link rel="stylesheet" href="/static/admin.css?v=4">
+</head>
+<body>
+<div id="side">
+  <div class="brand"><i></i><span><b>لوحة الأدمن</b><small>كلية الهندسة المعلوماتية</small></span></div>
+  <nav id="nav" aria-label="أقسام اللوحة" hidden><span id="ind"></span></nav>
+  <button type="button" id="out" data-click="logout" hidden>خروج</button>
+</div>
+<main id="app"></main>
+<div id="toast" role="status"></div>
+<dialog id="ask" aria-labelledby="askt"><h2 id="askt" tabindex="-1"></h2><p id="askp"></p><div class="two"><button type="button" class="btn alt" id="askn"></button><button type="button" class="btn" id="asky"></button></div></dialog>
+<script src="/static/common.js?v=3"></script>
+<script src="/static/admin.js?v=4"></script>
+</body>
+</html>
