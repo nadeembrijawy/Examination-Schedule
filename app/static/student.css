@@ -2,8 +2,8 @@
 #bt b{display:block;font-size:17px;line-height:1.4}#bt small{display:block;font-size:12.5px;line-height:1.4}
 #fly{position:fixed;z-index:9;border-radius:50%;background:var(--cream) url(img/emblem.png) center/83% no-repeat;pointer-events:none;transform-origin:0 0}
 /* خطوات */
-#steps{width:100%;max-width:520px;margin:0 auto;padding:16px 16px 0;display:grid;grid-template-columns:1fr 1fr 1fr;position:relative;text-align:center;font-size:13px;transition:opacity .3s}
-#steps:before,#steps i{content:"";position:absolute;top:30px;height:3px;border-radius:3px;right:calc((100% - 32px)/6 + 16px);width:calc((100% - 32px)*2/3);background:var(--line)}
+#steps{width:100%;max-width:520px;margin:0 auto;padding:16px 16px 0;display:grid;grid-template-columns:repeat(var(--n,4),1fr);position:relative;text-align:center;font-size:13px;transition:opacity .3s}
+#steps:before,#steps i{content:"";position:absolute;top:30px;height:3px;border-radius:3px;right:calc((100% - 32px)/var(--n,4)/2 + 16px);width:calc((100% - 32px)*(var(--n,4) - 1)/var(--n,4));background:var(--line)}
 #steps i{background:var(--green);transform-origin:right;transform:scaleX(var(--p,0));transition:transform .5s var(--ease)}
 #steps span{position:relative;z-index:1}
 #steps b{display:grid;place-items:center;width:31px;height:31px;margin:0 auto 3px;border-radius:50%;background:var(--cream);border:2px solid var(--line);transition:background .3s .12s,color .3s .12s,border-color .3s .12s}
@@ -87,3 +87,6 @@ h2:focus,h1:focus{outline:0}
 .grip{flex:none;font-style:normal}
 #fs{margin:0 0 6px}#app>.hint{margin-bottom:10px}
 label[for=nt]{margin-top:16px}
+.mid{text-align:center}
+.yn{gap:12px;margin-top:8px}.yn button{font-size:19px;font-weight:700;padding:15px 0;border-radius:15px}
+#oc .hint{margin:20px 0 10px}

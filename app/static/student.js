@@ -1,7 +1,12 @@
 const KEY = 'exam-survey-draft';
-const fresh = () => ({name: '', num: '', year: '', spec: '', sel: [], pre: '', ranked: '', notes: '', view: 'home', key: '', token: '', at: 0});
+const fresh = () => ({name: '', num: '', year: '', spec: '', sel: [], pre: '', carry: '', ranked: '', notes: '', view: 'home', key: '', token: '', at: 0});
 let S = fresh(), survey = null, list = {own: [], carried: []}, busy = false, opened = new Set();
-const ORDER = ['home', 'info', 'pick', 'rank', 'done'];
+const ORDER = ['home', 'info', 'pick', 'carry', 'rank', 'done'];
+const STEP = {info: 'البيانات', pick: 'المواد', carry: 'الحملة', rank: 'الترتيب'};
+// خطوة الحملة تظهر فقط لمن سنته فيها مواد حملة
+const hasCarry = () => S.pre === S.year + '|' + S.spec && list.own.length ? list.carried.length > 0 : !(+S.year === 1 && survey.semester === 1);
+const steps = () => Object.keys(STEP).filter(v => v !== 'carry' || hasCarry());
+const carriedPicked = () => list.carried.filter(c => S.sel.includes(c.id)).length;
 
 // المسودة تبقى بالمتصفح حتى لا تضيع إذا انقطع النت
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
@@ -35,19 +40,17 @@ const views = {
     <div class="hp" aria-hidden="true"><label>اترك هذه الخانة فارغة<input type="text" id="extra" tabindex="-1" autocomplete="off"></label></div>
     <div class="fld" id="fy" role="group" aria-label="السنة"><span class="lb">السنة</span>${chips(Y.map((t, i) => [i + 1, t]), S.year, 'year')}${msg}</div>
     <div class="open ${needSpec(S.year) ? 'yes' : ''}" id="os"><div><div class="fld" id="fs" role="group" aria-label="الاختصاص"><span class="lb">الاختصاص</span>${chips(SP.map(t => [t, t]), S.spec, 'spec')}${msg}</div></div></div>`,
-  pick: () => {
-    let h = `<h2 tabindex="-1">المواد التي ستتقدم لها</h2><p class="sub">مواد السنة ${Y[S.year - 1]} محددة مسبقاً. ألغِ تحديد المواد التي لن تتقدم لها.</p>` + list.own.map(box).join('');
-    if (list.carried.length) {
-      h += '<h3>مواد الحملة (إن وجدت)</h3><p class="hint">اختر السنة ثم الفصل لعرض المواد.</p>';
-      for (let y = S.year - 1; y >= 1; y--) {
-        const inYear = list.carried.filter(c => c.year === y);
-        if (inYear.length) h += fold(`${y}`, `السنة ${Y[y - 1]}`, inYear, [1, 2].map(t => {
-          const inTerm = inYear.filter(c => c.semester === t);
-          return inTerm.length ? fold(`${y}-${t}`, `الفصل ${t === 1 ? 'الأول' : 'الثاني'}`, inTerm, inTerm.map(box).join('')) : '';
-        }).join(''));
-      }
-    }
-    return h;
+  pick: () => `<h2 tabindex="-1">المواد التي ستتقدم لها</h2><p class="sub">مواد السنة ${Y[S.year - 1]} محددة مسبقاً. ألغِ تحديد المواد التي لن تتقدم لها.</p>${list.own.map(box).join('')}`,
+  carry: () => {
+    const years = Y.map((t, i) => [i + 1, t, list.carried.filter(c => c.year === i + 1)]).filter(y => y[2].length).reverse();
+    const choice = (v, t) => `<button type="button" data-click="answer" data-v="${v}" aria-pressed="${S.carry === v}" class="${S.carry === v ? 'on' : ''}">${t}</button>`;
+    return `<h2 tabindex="-1" class="mid">هل لديك مواد حملة؟</h2><p class="sub mid">مواد من سنوات سابقة ستتقدم لها في هذا الامتحان.</p>
+    <div class="chips yn" role="group" aria-label="هل لديك مواد حملة؟">${choice('yes', 'نعم')}${choice('no', 'لا')}</div>
+    <div class="open ${S.carry === 'yes' ? 'yes' : ''}" id="oc"><div><p class="hint">اختر السنة ثم الفصل لعرض المواد.</p>${years.map(([y, t, inYear]) =>
+      fold(`${y}`, `السنة ${t}`, inYear, [1, 2].map(k => {
+        const inTerm = inYear.filter(c => c.semester === k);
+        return inTerm.length ? fold(`${y}-${k}`, `الفصل ${k === 1 ? 'الأول' : 'الثاني'}`, inTerm, inTerm.map(box).join('')) : '';
+      }).join(''))).join('')}</div></div>`;
   },
   rank: () => {
     const many = S.sel.length > 1;
@@ -65,8 +68,15 @@ const views = {
 // الأزرار الثابتة تحت: [رجوع إلى، نص الزر الأساسي، عمله]
 const foot = {
   info: () => ['home', busy ? '<span class="spin"></span>جارٍ التحقق' : 'التالي', 'toPick'],
-  pick: () => ['info', S.sel.length ? `التالي، ${mawad(S.sel.length)}` : 'اختر مادة واحدة على الأقل', 'toRank'],
-  rank: () => ['pick', busy ? '<span class="spin"></span>جارٍ الإرسال' : 'إرسال', 'send']
+  pick: () => {
+    const own = S.sel.length - carriedPicked();
+    return ['info', own ? `التالي، ${mawad(own)}` : hasCarry() ? 'التالي' : 'اختر مادة واحدة على الأقل', hasCarry() ? 'toCarry' : 'toRank', !own && !hasCarry()];
+  },
+  carry: () => {
+    const wait = !S.carry ? 'اختر نعم أو لا' : S.carry === 'yes' && !carriedPicked() ? 'اختر مادة حملة واحدة على الأقل' : !S.sel.length ? 'لم تختر أي مادة' : '';
+    return ['pick', wait || `التالي، ${mawad(S.sel.length)}`, 'toRank', !!wait];
+  },
+  rank: () => [hasCarry() ? 'carry' : 'pick', busy ? '<span class="spin"></span>جارٍ الإرسال' : 'إرسال', 'send']
 };
 
 function fail(text = '') { $('err').textContent = text; $('err').hidden = !text; }
@@ -79,9 +89,9 @@ function footer() {
   const f = foot[S.view];
   $('act').hidden = !f;
   if (!f) return;
-  const [back, label, action] = f();
+  const [back, label, action, stop] = f();
   $('act').innerHTML = `<button type="button" class="btn alt" data-click="back" data-v="${back}" ${busy ? 'disabled' : ''}>رجوع</button>
-    <button type="button" class="btn" data-click="${action}" ${busy || (S.view === 'pick' && !S.sel.length) ? 'disabled' : ''}>${label}</button>`;
+    <button type="button" class="btn" data-click="${action}" ${busy || stop ? 'disabled' : ''}>${label}</button>`;
 }
 function numbers() {
   all('.rank').forEach((r, i, a) => {
@@ -91,16 +101,22 @@ function numbers() {
   });
 }
 function render() {
-  const at = ORDER.indexOf(S.view), stepped = at > 0 && at < 4;
   app.innerHTML = views[S.view]();
   app.className = S.view === 'pick' || S.view === 'rank' ? 'tall' : '';
   $('mark').hidden = S.view === 'home';
-  $('steps').hidden = !stepped;
-  if (stepped) {
-    $('steps').style.setProperty('--p', (at - 1) / 2);
-    all('#steps span').forEach((s, i) => { s.className = (i < at ? 'on' : '') + (i === at - 1 ? ' now' : ''); });
+  progress(); fail(); footer(); numbers();
+}
+function progress() {
+  const names = steps(), at = names.indexOf(S.view), bar = $('steps');
+  bar.hidden = at < 0;
+  if (at < 0) return;
+  if (bar.children.length !== names.length + 1) {
+    bar.querySelectorAll('span').forEach(x => x.remove());
+    bar.insertAdjacentHTML('beforeend', names.map((v, i) => `<span><b>${i + 1}</b>${STEP[v]}</span>`).join(''));
+    bar.style.setProperty('--n', names.length);
   }
-  fail(); footer(); numbers();
+  bar.style.setProperty('--p', at / (names.length - 1));
+  bar.querySelectorAll('span').forEach((x, i) => { x.className = (i <= at ? 'on' : '') + (i === at ? ' now' : ''); });
 }
 
 let moving = false;
@@ -194,7 +210,7 @@ bind({
   start: () => { if (moving) return; const view = S.view; S = fresh(); S.view = view; S.key = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'); go('info'); },
   field: el => { S[{n: 'name', u: 'num'}[el.id]] = el.value; mark('f' + el.id, ''); save(); },
   year: el => {
-    S.year = el.dataset.v; S.spec = ''; S.sel = []; S.pre = ''; save();
+    S.year = el.dataset.v; S.spec = ''; S.sel = []; S.pre = ''; S.carry = ''; save(); progress();
     choose(el); all('#fs button').forEach(b => { b.classList.remove('on'); b.setAttribute('aria-pressed', false); });
     $('os').classList.toggle('yes', needSpec(S.year)); mark('fy', ''); mark('fs', '');
     if (needSpec(S.year)) showSpec();
@@ -223,7 +239,7 @@ bind({
     }
     busy = false; footer();
     const combo = S.year + '|' + S.spec;
-    if (S.pre !== combo) { S.sel = list.own.map(c => c.id); S.pre = combo; opened.clear(); }
+    if (S.pre !== combo) { S.sel = list.own.map(c => c.id); S.pre = combo; S.carry = ''; opened.clear(); }
     go('pick');
   },
   toggle: el => {
@@ -240,6 +256,18 @@ bind({
     open ? opened.add(el.dataset.key) : opened.delete(el.dataset.key);
     el.setAttribute('aria-expanded', open);
     el.nextElementSibling.classList.toggle('yes', open);
+  },
+  toCarry: () => go('carry'),
+  answer: el => {
+    S.carry = el.dataset.v; choose(el);
+    if (S.carry === 'no') {  // تراجع عن الحملة: نزيل ما اختاره منها
+      const carried = new Set(list.carried.map(c => c.id));
+      S.sel = S.sel.filter(id => !carried.has(id));
+      all('#oc input').forEach(b => { b.checked = false; });
+      all('#oc [data-ids]').forEach(b => { b.hidden = true; });
+    }
+    $('oc').classList.toggle('yes', S.carry === 'yes');
+    footer(); save();
   },
   toRank: () => {
     if (moving || !S.sel.length) return;
@@ -317,9 +345,11 @@ app.addEventListener('pointerdown', e => {
     survey = await api('/api/survey/current');
     restore();
     if (!survey.accepting || S.view === 'done' || !views[S.view]) S = fresh();
-    if (S.view === 'pick' || S.view === 'rank') {
+    if (['pick', 'carry', 'rank'].includes(S.view)) {
       await loadCourses();
+      if (!S.carry && carriedPicked()) S.carry = 'yes';
       if (S.view === 'rank' && !S.sel.length) S.view = 'pick';
+      if (S.view === 'rank' && hasCarry() && !S.carry) S.view = 'carry';  // مسودة من قبل إضافة الخطوة
     }
     render();
   } catch (e) {
